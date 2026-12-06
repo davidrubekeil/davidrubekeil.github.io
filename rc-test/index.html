@@ -27,7 +27,9 @@
 
 <div id="pad">Maus hier bewegen</div>
 
-<p><button id="beep">Ton testen</button></p>
+<p>
+  <button id="beep">Ton testen</button>
+</p>
 <p>
   <small>RC-Seitenlink einfügen (z. B. Level 1 aus der Adresszeile der Vorschau):</small><br>
   <input id="url" placeholder="https://www.researchcatalogue.net/view/...">
@@ -40,11 +42,57 @@
   const $ = id => document.getElementById(id);
   const set = (id, ok, txt) => $(id).innerHTML = '<span class="' + (ok ? 'ok">✓ ' : 'no">✗ ') + txt + '</span>';
 
+  // 1. JS
   set('js', true, 'JavaScript läuft');
 
+  // 2. Läuft die Seite in einem iframe?
   let framed = false;
   try { framed = window.self !== window.top; } catch (e) { framed = true; }
   set('framed', framed, framed ? 'Läuft in einem iframe (gut, so soll es im RC sein)' : 'Läuft NICHT in einem iframe (direkt geöffnet)');
 
+  // 3. localStorage: Besuche zählen (wichtig für Ticket / Verweildauer)
   try {
-    const n =
+    const n = Number(localStorage.getItem('rc_test_visits') || 0) + 1;
+    localStorage.setItem('rc_test_visits', n);
+    set('storage', true, 'Speichern im Browser geht. Besuch Nr. ' + n + ' (Seite neu laden, Zahl muss steigen)');
+  } catch (e) {
+    set('storage', false, 'Speichern im Browser blockiert: ' + e.name);
+  }
+
+  // 4. Mausbewegung (wichtig für Bewegungsmelder)
+  let moves = 0;
+  $('pad').addEventListener('mousemove', () => {
+    moves++;
+    if (moves === 5) set('mouse', true, 'Mausbewegung wird erkannt');
+  });
+
+  // 5. Ton
+  $('beep').addEventListener('click', () => {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const o = ctx.createOscillator(); o.frequency.value = 440;
+      o.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.3);
+      set('audio', true, 'Ton abgespielt (hast du ihn gehört?)');
+    } catch (e) { set('audio', false, 'Ton blockiert: ' + e.name); }
+  });
+
+  // 6. Navigation aus dem iframe heraus (wichtig für Level-Links)
+  $('top').addEventListener('click', () => {
+    const u = $('url').value.trim();
+    if (!u) { $('url').focus(); return; }
+    try {
+      window.top.location.href = u;
+      set('nav', true, 'target=_top ausgelöst. Wechselt die ganze RC-Seite? Dann geht es.');
+    } catch (e) {
+      set('nav', false, 'target=_top blockiert (' + e.name + '). Dann nur Links im RC selbst nutzen.');
+    }
+  });
+  $('blank').addEventListener('click', () => {
+    const u = $('url').value.trim();
+    if (!u) { $('url').focus(); return; }
+    const w = window.open(u, '_blank');
+    set('nav', !!w, w ? 'Neuer Tab geht' : 'Neuer Tab blockiert');
+  });
+</script>
+</body>
+</html>
