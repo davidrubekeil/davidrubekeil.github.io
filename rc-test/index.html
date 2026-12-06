@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RC iframe Test</title>
+<style>
+  body { margin:0; padding:24px; background:#0a0a0a; color:#39ff14; font:16px/1.5 "Courier New", monospace; }
+  h1 { font:italic bold 28px Georgia, serif; color:#fff; margin:0 0 16px; }
+  .row { margin:6px 0; }
+  .ok { color:#39ff14; } .no { color:#ff4d4d; } .wait { color:#ffdc4a; }
+  button, input { font:inherit; background:#111; color:#fff; border:1px solid #555; padding:6px 10px; margin:4px 4px 4px 0; cursor:pointer; }
+  input { width:min(520px, 90%); cursor:text; }
+  #pad { margin-top:12px; height:80px; border:1px dashed #555; display:flex; align-items:center; justify-content:center; color:#888; }
+  small { color:#888; }
+</style>
+</head>
+<body>
+<h1>lvl test: iframe check</h1>
+
+<div class="row" id="js"><span class="no">✗ JavaScript läuft NICHT</span></div>
+<div class="row" id="framed"></div>
+<div class="row" id="storage"></div>
+<div class="row" id="mouse"><span class="wait">… Maus im Feld unten bewegen</span></div>
+<div class="row" id="audio"><span class="wait">… Ton-Button klicken</span></div>
+<div class="row" id="nav"><span class="wait">… Navigation unten testen</span></div>
+
+<div id="pad">Maus hier bewegen</div>
+
+<p><button id="beep">Ton testen</button></p>
+<p>
+  <small>RC-Seitenlink einfügen (z. B. Level 1 aus der Adresszeile der Vorschau):</small><br>
+  <input id="url" placeholder="https://www.researchcatalogue.net/view/...">
+  <br>
+  <button id="top">Link mit target=_top öffnen</button>
+  <button id="blank">Link in neuem Tab öffnen</button>
+</p>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const set = (id, ok, txt) => $(id).innerHTML = '<span class="' + (ok ? 'ok">✓ ' : 'no">✗ ') + txt + '</span>';
+
+  set('js', true, 'JavaScript läuft');
+
+  let framed = false;
+  try { framed = window.self !== window.top; } catch (e) { framed = true; }
+  set('framed', framed, framed ? 'Läuft in einem iframe (gut, so soll es im RC sein)' : 'Läuft NICHT in einem iframe (direkt geöffnet)');
+
+  try {
+    const n =
