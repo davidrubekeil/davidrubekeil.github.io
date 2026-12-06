@@ -3,96 +3,224 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RC iframe Test</title>
+<title>RC iframe Test v2</title>
 <style>
-  body { margin:0; padding:24px; background:#0a0a0a; color:#39ff14; font:16px/1.5 "Courier New", monospace; }
-  h1 { font:italic bold 28px Georgia, serif; color:#fff; margin:0 0 16px; }
-  .row { margin:6px 0; }
-  .ok { color:#39ff14; } .no { color:#ff4d4d; } .wait { color:#ffdc4a; }
-  button, input { font:inherit; background:#111; color:#fff; border:1px solid #555; padding:6px 10px; margin:4px 4px 4px 0; cursor:pointer; }
+  body { margin:0; padding:24px; background:#0a0a0a; color:#39ff14; font:15px/1.5 "Courier New", monospace; }
+  h1 { font:italic bold 28px Georgia, serif; color:#fff; margin:0 0 4px; }
+  h2 { font:bold 13px "Courier New", monospace; color:#888; margin:18px 0 6px; letter-spacing:.1em; }
+  .row { margin:4px 0; }
+  .ok { color:#39ff14; } .no { color:#ff4d4d; } .wait { color:#ffdc4a; } .info { color:#888; }
+  button, input { font:inherit; background:#111; color:#fff; border:1px solid #555; padding:5px 10px; margin:3px 4px 3px 0; cursor:pointer; }
   input { width:min(520px, 90%); cursor:text; }
-  #pad { margin-top:12px; height:80px; border:1px dashed #555; display:flex; align-items:center; justify-content:center; color:#888; }
-  small { color:#888; }
+  #pad { margin-top:8px; height:60px; border:1px dashed #555; display:flex; align-items:center; justify-content:center; color:#888; }
+  video { width:200px; border:1px solid #333; display:none; margin-top:6px; }
+  canvas { display:none; }
 </style>
 </head>
 <body>
-<h1>lvl test: iframe check</h1>
+<h1>lvl test: iframe check v2</h1>
+<div class="info">Alles der Reihe nach anklicken. Gelb = noch nicht getestet, grün = geht, rot = gesperrt.</div>
 
+<h2>BASIS</h2>
 <div class="row" id="js"><span class="no">✗ JavaScript läuft NICHT</span></div>
 <div class="row" id="framed"></div>
 <div class="row" id="storage"></div>
-<div class="row" id="mouse"><span class="wait">… Maus im Feld unten bewegen</span></div>
-<div class="row" id="audio"><span class="wait">… Ton-Button klicken</span></div>
-<div class="row" id="nav"><span class="wait">… Navigation unten testen</span></div>
-
+<div class="row" id="webgl"></div>
+<div class="row" id="mouse"><span class="wait">… Maus im Feld bewegen</span></div>
 <div id="pad">Maus hier bewegen</div>
 
-<p>
-  <button id="beep">Ton testen</button>
-</p>
-<p>
-  <small>RC-Seitenlink einfügen (z. B. Level 1 aus der Adresszeile der Vorschau):</small><br>
-  <input id="url" placeholder="https://www.researchcatalogue.net/view/...">
-  <br>
-  <button id="top">Link mit target=_top öffnen</button>
-  <button id="blank">Link in neuem Tab öffnen</button>
-</p>
+<h2>TON</h2>
+<div class="row" id="autoplay"></div>
+<div class="row" id="audio"><span class="wait">… Ton-Button klicken</span></div>
+<button id="beep">Ton testen</button>
+
+<h2>VOLLBILD</h2>
+<div class="row" id="fs"><span class="wait">… Vollbild-Button klicken</span></div>
+<button id="fsbtn">Vollbild testen</button>
+
+<h2>KAMERA / MIKROFON</h2>
+<div class="row" id="cam"><span class="wait">… Kamera-Button klicken (Browser fragt nach Erlaubnis)</span></div>
+<div class="row" id="mic"><span class="wait">… Mikrofon-Button klicken</span></div>
+<button id="cambtn">Kamera testen</button>
+<button id="micbtn">Mikrofon testen</button>
+<br><video id="vid" autoplay muted playsinline></video>
+
+<h2>SENSOREN (am Handy/Tablet testen)</h2>
+<div class="row" id="orient"><span class="wait">… Bewegungssensor-Button klicken, Gerät neigen</span></div>
+<div class="row" id="geo"><span class="wait">… Standort-Button klicken</span></div>
+<button id="orbtn">Bewegungssensor testen</button>
+<button id="geobtn">Standort testen</button>
+
+<h2>SONSTIGES</h2>
+<div class="row" id="print"><span class="wait">… Drucken-Button klicken (Dialog öffnet sich?)</span></div>
+<div class="row" id="clip"><span class="wait">… Kopieren-Button klicken</span></div>
+<button id="printbtn">Drucken testen</button>
+<button id="clipbtn">In Zwischenablage kopieren</button>
+
+<h2>NAVIGATION</h2>
+<div class="row" id="nav"><span class="wait">… RC-Link einfügen und testen</span></div>
+<input id="url" placeholder="https://www.researchcatalogue.net/view/...">
+<br>
+<button id="top">Link mit target=_top öffnen</button>
+<button id="blank">Link in neuem Tab öffnen</button>
+
+<h2>ERLAUBNISSE LAUT BROWSER</h2>
+<div class="row info" id="policy">(nur in Chrome/Edge sichtbar)</div>
+
+<canvas id="cv"></canvas>
 
 <script>
-  const $ = id => document.getElementById(id);
-  const set = (id, ok, txt) => $(id).innerHTML = '<span class="' + (ok ? 'ok">✓ ' : 'no">✗ ') + txt + '</span>';
+  var $ = function (id) { return document.getElementById(id); };
+  function set(id, ok, txt) {
+    $(id).innerHTML = '<span class="' + (ok ? 'ok">&#10003; ' : 'no">&#10007; ') + txt + '</span>';
+  }
+  function info(id, txt) { $(id).innerHTML = '<span class="info">' + txt + '</span>'; }
 
-  // 1. JS
+  // Basis
   set('js', true, 'JavaScript läuft');
 
-  // 2. Läuft die Seite in einem iframe?
-  let framed = false;
+  var framed = false;
   try { framed = window.self !== window.top; } catch (e) { framed = true; }
-  set('framed', framed, framed ? 'Läuft in einem iframe (gut, so soll es im RC sein)' : 'Läuft NICHT in einem iframe (direkt geöffnet)');
+  set('framed', framed, framed ? 'Läuft in einem iframe' : 'Läuft NICHT in einem iframe (direkt geöffnet)');
 
-  // 3. localStorage: Besuche zählen (wichtig für Ticket / Verweildauer)
   try {
-    const n = Number(localStorage.getItem('rc_test_visits') || 0) + 1;
+    var n = Number(localStorage.getItem('rc_test_visits') || 0) + 1;
     localStorage.setItem('rc_test_visits', n);
-    set('storage', true, 'Speichern im Browser geht. Besuch Nr. ' + n + ' (Seite neu laden, Zahl muss steigen)');
-  } catch (e) {
-    set('storage', false, 'Speichern im Browser blockiert: ' + e.name);
-  }
+    set('storage', true, 'Speichern geht. Besuch Nr. ' + n + ' (neu laden, Zahl muss steigen)');
+  } catch (e) { set('storage', false, 'Speichern blockiert: ' + e.name); }
 
-  // 4. Mausbewegung (wichtig für Bewegungsmelder)
-  let moves = 0;
-  $('pad').addEventListener('mousemove', () => {
+  try {
+    var c = $('cv');
+    var gl2 = c.getContext('webgl2');
+    var gl = gl2 || c.getContext('webgl');
+    set('webgl', !!gl, gl2 ? 'WebGL 2 geht (3D, Scans, Punktwolken, Splats)' : (gl ? 'Nur WebGL 1 (3D geht, eingeschränkt)' : 'Kein WebGL (kein 3D möglich)'));
+  } catch (e) { set('webgl', false, 'WebGL Fehler: ' + e.name); }
+
+  var moves = 0;
+  $('pad').addEventListener('mousemove', function () {
     moves++;
     if (moves === 5) set('mouse', true, 'Mausbewegung wird erkannt');
   });
+  $('pad').addEventListener('touchmove', function () { set('mouse', true, 'Touch wird erkannt'); });
 
-  // 5. Ton
-  $('beep').addEventListener('click', () => {
+  // Ton
+  try {
+    var probe = new (window.AudioContext || window.webkitAudioContext)();
+    if (probe.state === 'running') set('autoplay', true, 'Ton ohne Klick erlaubt (Autoplay mit Ton geht)');
+    else info('autoplay', 'Ton erst nach Klick (normal, Browserregel). Stumme Videos laufen trotzdem automatisch.');
+    probe.close();
+  } catch (e) { set('autoplay', false, 'Audio nicht verfügbar: ' + e.name); }
+
+  $('beep').addEventListener('click', function () {
     try {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const o = ctx.createOscillator(); o.frequency.value = 440;
+      var ctx = new (window.AudioContext || window.webkitAudioContext)();
+      var o = ctx.createOscillator(); o.frequency.value = 440;
       o.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.3);
-      set('audio', true, 'Ton abgespielt (hast du ihn gehört?)');
+      set('audio', true, 'Ton abgespielt (gehört?)');
     } catch (e) { set('audio', false, 'Ton blockiert: ' + e.name); }
   });
 
-  // 6. Navigation aus dem iframe heraus (wichtig für Level-Links)
-  $('top').addEventListener('click', () => {
-    const u = $('url').value.trim();
+  // Vollbild
+  $('fsbtn').addEventListener('click', function () {
+    var el = document.documentElement;
+    var req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!req) { set('fs', false, 'Vollbild nicht unterstützt (iPhone kann das generell nicht)'); return; }
+    try {
+      var p = req.call(el);
+      if (p && p.then) {
+        p.then(function () {
+          set('fs', true, 'Vollbild geht (mit Esc beenden)');
+        }).catch(function (e) {
+          set('fs', false, 'Vollbild gesperrt: ' + e.name + ' (iframe braucht allowfullscreen)');
+        });
+      } else { set('fs', true, 'Vollbild ausgelöst'); }
+    } catch (e) { set('fs', false, 'Vollbild gesperrt: ' + e.name); }
+  });
+
+  // Kamera / Mikrofon
+  function media(kind, id) {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      set(id, false, 'Nicht verfügbar (braucht https)'); return;
+    }
+    var c = kind === 'video' ? { video: true } : { audio: true };
+    navigator.mediaDevices.getUserMedia(c).then(function (stream) {
+      set(id, true, (kind === 'video' ? 'Kamera' : 'Mikrofon') + ' geht');
+      if (kind === 'video') { var v = $('vid'); v.srcObject = stream; v.style.display = 'block'; }
+      setTimeout(function () { stream.getTracks().forEach(function (t) { t.stop(); }); }, 4000);
+    }).catch(function (e) {
+      set(id, false, (kind === 'video' ? 'Kamera' : 'Mikrofon') + ' gesperrt: ' + e.name);
+    });
+  }
+  $('cambtn').addEventListener('click', function () { media('video', 'cam'); });
+  $('micbtn').addEventListener('click', function () { media('audio', 'mic'); });
+
+  // Sensoren
+  $('orbtn').addEventListener('click', function () {
+    function listen() {
+      var got = false;
+      window.addEventListener('deviceorientation', function (ev) {
+        if (got || ev.beta === null) return;
+        got = true;
+        set('orient', true, 'Bewegungssensor geht (Neigung ' + Math.round(ev.beta) + '°)');
+      });
+      setTimeout(function () {
+        if (!got) set('orient', false, 'Keine Sensordaten (am Laptop normal, sonst gesperrt)');
+      }, 3000);
+    }
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      DeviceOrientationEvent.requestPermission().then(function (s) {
+        if (s === 'granted') listen(); else set('orient', false, 'Sensor-Erlaubnis verweigert');
+      }).catch(function (e) { set('orient', false, 'Sensor gesperrt: ' + e.name); });
+    } else { listen(); }
+  });
+
+  $('geobtn').addEventListener('click', function () {
+    if (!navigator.geolocation) { set('geo', false, 'Standort nicht verfügbar'); return; }
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      set('geo', true, 'Standort geht (Genauigkeit ca. ' + Math.round(pos.coords.accuracy) + ' m)');
+    }, function (e) {
+      set('geo', false, 'Standort gesperrt oder verweigert (' + e.message + ')');
+    }, { timeout: 10000 });
+  });
+
+  // Sonstiges
+  $('printbtn').addEventListener('click', function () {
+    try { window.print(); info('print', 'Druck ausgelöst. Kam ein Dialog? Dann geht es.'); }
+    catch (e) { set('print', false, 'Drucken gesperrt: ' + e.name); }
+  });
+
+  $('clipbtn').addEventListener('click', function () {
+    if (!navigator.clipboard) { set('clip', false, 'Zwischenablage nicht verfügbar'); return; }
+    navigator.clipboard.writeText('Tiefgarage').then(function () {
+      set('clip', true, 'Kopieren geht');
+    }).catch(function (e) { set('clip', false, 'Kopieren gesperrt: ' + e.name); });
+  });
+
+  // Navigation
+  $('top').addEventListener('click', function () {
+    var u = $('url').value.trim();
     if (!u) { $('url').focus(); return; }
     try {
       window.top.location.href = u;
       set('nav', true, 'target=_top ausgelöst. Wechselt die ganze RC-Seite? Dann geht es.');
-    } catch (e) {
-      set('nav', false, 'target=_top blockiert (' + e.name + '). Dann nur Links im RC selbst nutzen.');
-    }
+    } catch (e) { set('nav', false, 'target=_top blockiert (' + e.name + ')'); }
   });
-  $('blank').addEventListener('click', () => {
-    const u = $('url').value.trim();
+  $('blank').addEventListener('click', function () {
+    var u = $('url').value.trim();
     if (!u) { $('url').focus(); return; }
-    const w = window.open(u, '_blank');
+    var w = window.open(u, '_blank');
     set('nav', !!w, w ? 'Neuer Tab geht' : 'Neuer Tab blockiert');
   });
+
+  // Permissions Policy (Chrome/Edge)
+  var pol = document.permissionsPolicy || document.featurePolicy;
+  if (pol && pol.allowsFeature) {
+    var feats = ['fullscreen', 'camera', 'microphone', 'geolocation', 'accelerometer', 'gyroscope', 'autoplay', 'clipboard-write'];
+    $('policy').innerHTML = feats.map(function (f) {
+      var a = false; try { a = pol.allowsFeature(f); } catch (e) {}
+      return '<span class="' + (a ? 'ok">&#10003; ' : 'no">&#10007; ') + f + '</span>';
+    }).join(' &nbsp; ');
+  }
 </script>
 </body>
 </html>
