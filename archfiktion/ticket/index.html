@@ -8,21 +8,21 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@1,800&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
 <!--
-  TICKET (Basic)
+  TICKET
 
-  Level 1:          .../archfiktion/ticket/?level=1
-  alle anderen:     .../archfiktion/ticket/?mode=corner&level=3
+  Level 1:        .../archfiktion/ticket/?level=1&next=RC-ADRESSE-VON-LEVEL-2
+  andere Level:   .../archfiktion/ticket/?mode=corner&level=3
 
   Parameter:
-    mode    = dispenser | corner     (Standard: dispenser = Knopf + Ticket)
+    mode    = dispenser | corner     (Standard: dispenser = Parkdauer + Knopf + Ticket)
     level   = aktuelles Level         (Standard: 1)
     total   = höchste Levelnummer     (Standard: 5)
+    next    = Adresse der nächsten RC-Seite (für "TICKET NEHMEN")
     color   = Schriftfarbe ohne #     (Standard: 111111)
     accent  = Farbe für das aktuelle Level ohne # (Standard: d71920)
     reset=1 = alles zurücksetzen (zum Testen)
 
-  Hintergrund ist immer transparent.
-  Ohne gezogenes Ticket zeigt die Ecke nichts an.
+  Hintergrund ist immer transparent. Ohne Ticket zeigt die Ecke nichts an.
 -->
 <style>
   :root { --ink: #111; --accent: #d71920; --paper: #f4f1ea; }
@@ -30,8 +30,19 @@
   body { color: var(--ink); font-family: "IBM Plex Mono", "Courier New", monospace; -webkit-font-smoothing: antialiased; }
   .hidden { display: none !important; }
 
-  /* Knopf + Ticket */
-  #dispenser { height: 100%; display: flex; flex-direction: column; align-items: center; padding-top: 12px; box-sizing: border-box; }
+  /* Parkdauer (Level 1 oben und Ecke auf allen Levels) */
+  .park { font-family: "Archivo", "Arial Black", Arial, sans-serif; font-style: italic; font-weight: 800; text-transform: uppercase; }
+  .park .l1 { font-size: 22px; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .park .dots { margin-top: 6px; display: flex; gap: 7px; align-items: center; font-size: 12px; }
+  .park .dot { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--ink); box-sizing: border-box; }
+  .park .dot.v { background: var(--ink); }
+  .park .dot.here { background: var(--accent); border-color: var(--accent); }
+  #corner { padding: 8px 10px; }
+
+  /* Level 1 */
+  #dispenser { height: 100%; display: flex; flex-direction: column; align-items: center; padding-top: 8px; box-sizing: border-box; }
+  #top { height: 52px; flex: none; align-self: stretch; padding: 0 10px; opacity: 0; transition: opacity .4s; }
+  #top.on { opacity: 1; }
   #press {
     width: 150px; height: 150px; border-radius: 50%; border: none; cursor: pointer; flex: none;
     background: radial-gradient(circle at 50% 45%, #fbfbfb 0 52%, #d9d9d9 53% 60%, #bdbdbd 61% 64%, #8d8d8d 65% 100%);
@@ -42,13 +53,14 @@
   #press.pushed { transform: translateY(4px); box-shadow: 0 0 0 #555, 0 2px 6px rgba(0,0,0,.35); }
   #press svg { width: 46px; height: 46px; }
   #press span { font: italic 600 13px Arial, sans-serif; color: #0000ff; }
-  #slot { width: 230px; height: 10px; margin-top: 18px; background: #111; border-radius: 3px; flex: none; position: relative; z-index: 2; }
-  #wrap { width: 210px; height: 0; overflow: hidden; margin-top: -4px; transition: height 2.4s steps(24, end); flex: none; }
-  #wrap.out { height: 300px; }
+
   .ticket {
-    width: 210px; box-sizing: border-box; padding: 16px 16px 14px; background: var(--paper); color: #1a1a1a;
-    font: 12px/1.45 "IBM Plex Mono", "Courier New", monospace;
+    width: 210px; box-sizing: border-box; margin-top: 22px; padding: 16px 16px 12px; background: var(--paper); color: #1a1a1a;
+    font: 12px/1.45 "IBM Plex Mono", "Courier New", monospace; box-shadow: 0 6px 16px rgba(0,0,0,.3);
+    transform-origin: 50% 0;
   }
+  .ticket.pop { animation: pop .35s cubic-bezier(.2, 1.6, .4, 1) both; }
+  @keyframes pop { from { opacity: 0; transform: translateY(-14px) scale(.85); } to { opacity: 1; transform: none; } }
   .ticket .head { font-weight: 600; font-size: 14px; letter-spacing: .08em; text-align: center; border-bottom: 1px dashed #999; padding-bottom: 8px; margin-bottom: 8px; }
   .ticket .row { display: flex; justify-content: space-between; }
   .ticket .big { font-weight: 600; font-size: 26px; text-align: center; margin: 8px 0 2px; }
@@ -56,21 +68,18 @@
   .ticket .barcode { height: 46px; margin: 12px 0 4px; display: flex; justify-content: center; }
   .ticket .barcode i { display: block; background: #111; }
   .ticket .num { text-align: center; font-size: 10px; letter-spacing: .3em; }
-  .ticket .take { text-align: center; font-weight: 600; font-size: 11px; margin-top: 10px; border-top: 1px dashed #999; padding-top: 8px; }
-
-  /* Ecke */
-  #corner { padding: 8px 10px; font-family: "Archivo", "Arial Black", Arial, sans-serif; font-style: italic; font-weight: 800; text-transform: uppercase; }
-  #corner .l1 { font-size: 15px; line-height: 1.25; }
-  #corner .l2 { font-size: 26px; line-height: 1.05; font-variant-numeric: tabular-nums; }
-  #corner .dots { margin-top: 6px; display: flex; gap: 7px; align-items: center; font-size: 12px; }
-  #corner .dot { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--ink); box-sizing: border-box; }
-  #corner .dot.v { background: var(--ink); }
-  #corner .dot.here { background: var(--accent); border-color: var(--accent); }
+  .ticket .take {
+    display: block; width: 100%; margin-top: 10px; padding: 9px 0 3px; border: 0; border-top: 1px dashed #999;
+    background: none; color: #1a1a1a; cursor: pointer; text-align: center;
+    font: 600 12px "IBM Plex Mono", "Courier New", monospace; letter-spacing: .05em;
+  }
+  .ticket .take:hover { color: var(--accent); }
 </style>
 </head>
 <body>
 
 <div id="dispenser" class="hidden">
+  <div id="top" class="park"></div>
   <button id="press" aria-label="Ticket ziehen">
     <svg viewBox="0 0 48 48" fill="none" stroke="#222" stroke-width="2.2" stroke-linejoin="round">
       <path d="M12 6 h24 v4 a3 3 0 0 0 0 6 v24 h-24 v-24 a3 3 0 0 0 0-6 z"/>
@@ -78,11 +87,10 @@
     </svg>
     <span>PRESS here</span>
   </button>
-  <div id="slot"></div>
-  <div id="wrap"><div class="ticket" id="ticket"></div></div>
+  <div id="ticket" class="ticket hidden"></div>
 </div>
 
-<div id="corner" class="hidden"></div>
+<div id="corner" class="park hidden"></div>
 
 <script>
 (function () {
@@ -91,6 +99,7 @@
   var LEVEL = parseInt(P.get('level') || '1', 10);
   if (isNaN(LEVEL)) LEVEL = 1;
   var TOTAL = parseInt(P.get('total') || '5', 10) || 5;
+  var NEXT = P.get('next') || '';
   function hex(v) { return v && /^[0-9a-fA-F]{3,8}$/.test(v.replace('#', '')) ? '#' + v.replace('#', '') : null; }
   if (hex(P.get('color'))) document.documentElement.style.setProperty('--ink', hex(P.get('color')));
   if (hex(P.get('accent'))) document.documentElement.style.setProperty('--accent', hex(P.get('accent')));
@@ -125,54 +134,68 @@
     }
     return h;
   }
-  function ticketHTML(t) {
-    return '<div class="head">TIEFGARAGE<br>EINFAHRT</div>' +
-      '<div class="row"><span>DATUM</span><span>' + date(t.entry) + '</span></div>' +
-      '<div class="big">' + clock(t.entry) + '</div>' +
-      '<div class="small">UHRZEIT DER EINFAHRT</div>' +
-      '<div class="barcode">' + barcode(t.no) + '</div>' +
-      '<div class="num">' + String(t.no).split('').join(' ') + '</div>' +
-      '<div class="take">TICKET MITNEHMEN</div>';
+
+  /* Parkdauer + Level-Punkte (gleich auf allen Levels) */
+  function parkHTML(t) {
+    var v = get('visited') || [], dots = '';
+    for (var i = 0; i <= TOTAL; i++) {
+      dots += '<span class="dot' + (i === LEVEL ? ' here' : (v.indexOf(i) >= 0 ? ' v' : '')) + '"></span>';
+    }
+    return '<div class="l1">PARKDAUER ' + dur(Date.now() - t.entry) + '</div><div class="dots">LVL ' + dots + '</div>';
   }
 
-  /* Level 1: Knopf + Ticket */
+  function goNext() {
+    if (!NEXT) return;
+    try { window.top.location.href = NEXT; } catch (e) { location.href = NEXT; }
+  }
+
+  /* Level 1 */
   function dispenser() {
     document.getElementById('dispenser').classList.remove('hidden');
-    visit(LEVEL);
-    var wrap = document.getElementById('wrap');
-    var t = get('ticket');
-    if (t) { // schon gezogen: Ticket liegt bereits da
-      document.getElementById('ticket').innerHTML = ticketHTML(t);
-      wrap.style.transition = 'none';
-      wrap.classList.add('out');
+    var top = document.getElementById('top');
+    var tk = document.getElementById('ticket');
+
+    function showTicket(t, animate) {
+      tk.innerHTML = '<div class="head">TIEFGARAGE<br>EINFAHRT</div>' +
+        '<div class="row"><span>DATUM</span><span>' + date(t.entry) + '</span></div>' +
+        '<div class="big">' + clock(t.entry) + '</div>' +
+        '<div class="small">UHRZEIT DER EINFAHRT</div>' +
+        '<div class="barcode">' + barcode(t.no) + '</div>' +
+        '<div class="num">' + String(t.no).split('').join(' ') + '</div>' +
+        '<button class="take" type="button">TICKET NEHMEN &rarr;</button>';
+      tk.querySelector('.take').addEventListener('click', goNext);
+      tk.classList.remove('hidden');
+      if (animate) { tk.classList.remove('pop'); void tk.offsetWidth; tk.classList.add('pop'); }
+      top.classList.add('on');
     }
+    function tick() { var t = get('ticket'); if (t) top.innerHTML = parkHTML(t); }
+
+    var existing = get('ticket');
+    if (existing) { visit(LEVEL); showTicket(existing, false); }
+    tick();
+    setInterval(tick, 1000);
+
     document.getElementById('press').addEventListener('click', function () {
       var b = this;
       b.classList.add('pushed');
       setTimeout(function () { b.classList.remove('pushed'); }, 150);
-      if (get('ticket')) return;
-      var nt = { entry: Date.now(), no: 100000 + Math.floor(Math.random() * 900000) };
-      set('ticket', nt);
-      document.getElementById('ticket').innerHTML = ticketHTML(nt);
-      requestAnimationFrame(function () { wrap.classList.add('out'); });
+      var t = get('ticket');
+      if (!t) { t = { entry: Date.now(), no: 100000 + Math.floor(Math.random() * 900000) }; set('ticket', t); }
+      visit(LEVEL);
+      showTicket(t, true);
+      tick();
     });
   }
 
-  /* Alle anderen Level: Zeit + Fortschritt */
+  /* andere Level */
   function corner() {
     var el = document.getElementById('corner');
     el.classList.remove('hidden');
     function render() {
       var t = get('ticket');
-      if (!t) { el.innerHTML = ''; return; } // ohne Ticket: nichts
+      if (!t) { el.innerHTML = ''; return; }
       visit(LEVEL);
-      var v = get('visited') || [], dots = '';
-      for (var i = 0; i <= TOTAL; i++) {
-        dots += '<span class="dot' + (i === LEVEL ? ' here' : (v.indexOf(i) >= 0 ? ' v' : '')) + '"></span>';
-      }
-      el.innerHTML = '<div class="l1">EINGEFAHREN ' + clock(t.entry) + '</div>' +
-        '<div class="l2">' + dur(Date.now() - t.entry) + '</div>' +
-        '<div class="dots">LVL ' + dots + '</div>';
+      el.innerHTML = parkHTML(t);
     }
     render();
     setInterval(render, 1000);
