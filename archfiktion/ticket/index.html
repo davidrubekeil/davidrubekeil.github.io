@@ -170,9 +170,9 @@
     }
     function tick() { var t = get('ticket'); if (t) top.innerHTML = parkHTML(t); }
 
-    var existing = get('ticket');
-    if (existing) { visit(LEVEL); showTicket(existing, false); }
-    tick();
+    // Jeder Besuch von Level 1 ist eine neue Einfahrt: altes Ticket und Fortschritt löschen
+    set('ticket', null);
+    set('visited', []);
     setInterval(tick, 1000);
 
     document.getElementById('press').addEventListener('click', function () {
@@ -181,6 +181,7 @@
       setTimeout(function () { b.classList.remove('pushed'); }, 150);
       var t = get('ticket');
       if (!t) { t = { entry: Date.now(), no: 100000 + Math.floor(Math.random() * 900000) }; set('ticket', t); }
+      visit(0); // Level 0 (Entry) wurde durchfahren
       visit(LEVEL);
       showTicket(t, true);
       tick();
