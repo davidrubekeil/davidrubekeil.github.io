@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schranke</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@1,800&display=swap" rel="stylesheet">
+<!--
+  SCHRANKE  (Level 5, Ausfahrt)
+
+  Zwei Schrankenbäume, Drehpunkt oben und unten am rechten Rand.
+  Offen: nach links geklappt, ca. 30° zur Ober- bzw. Unterkante.
+  Ein Countdown läuft ab dem Laden der Seite. Bei 0 klappen beide zur Mitte zu,
+  danach wechselt die RC-Seite zurück auf Level 0.
+
+  Adresse:  .../archfiktion/schranke/?back=RC-ADRESSE-VON-LEVEL-0
+
+  Parameter:
+    t       = Sekunden bis die Schranke schließt   (Standard: 30)
+    back    = Adresse, zu der es nach dem Schließen geht (Level 0)
+    out     = Ausweg: Wenn gesetzt, sind die offenen Schrankenbäume klickbar und führen dorthin,
+              aber nur solange der Countdown läuft
+    color   = Schriftfarbe ohne #                  (Standard: 111111)
+    accent  = Farbe für die letzten 10 Sekunden    (Standard: d71920)
+
+  Hintergrund transparent. Gebaut für 700 x 900 (Hochformat); die Grafik skaliert
+  proportional, die Schrankenbäume reichen immer von der Ober- bis zur Unterkante.
+-->
+<style>
+  :root { --ink: #111; --accent: #d71920; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  #stage { position: absolute; left: 0; top: 0; width: 700px; height: 900px; transform-origin: 0 0; }
+  svg { position: absolute; inset: 0; width: 700px; height: 900px; overflow: visible; }
+
+  .arm { transform-box: view-box; transition: transform 1.4s cubic-bezier(.55, 0, .35, 1.15); }
+  #armTop    { transform-origin: 640px 0px;   transform: rotate(60deg); }   /* offen: 30° unter der Oberkante */
+  #armBottom { transform-origin: 640px 900px; transform: rotate(-60deg); }  /* offen: 30° über der Unterkante */
+  .closed #armTop, .closed #armBottom { transform: rotate(0deg); }
+  .instant .arm { transition: none; }
+  .clickable .arm { cursor: pointer; }
+
+  #text {
+    position: absolute; left: 20px; top: 340px; width: 520px; color: var(--ink);
+    font-family: "Archivo", "Arial Black", Arial, sans-serif; font-style: italic; font-weight: 800;
+    text-transform: uppercase; line-height: 1.02;
+  }
+  #text .s { font-size: 34px; }
+  #text .n { font-size: 150px; line-height: .9; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  #text .n small { font-size: 34px; letter-spacing: 0; margin-left: 10px; }
+  #text.urgent { color: var(--accent); }
+  #text.urgent .n { animation: pulse 1s ease-in-out infinite; transform-origin: 0 60%; display: inline-block; }
+  @keyframes pulse { 50% { transform: scale(1.05); } }
+  #text .closed { font-size: 64px; margin-top: 60px; }
+</style>
+</head>
+<body class="instant">
+<div id="stage">
+  <svg viewBox="0 0 700 900" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <pattern id="stripes" width="26" height="72" patternUnits="userSpaceOnUse">
+        <rect width="26" height="36" fill="#d71920"/>
+        <rect y="36" width="26" height="36" fill="#f7f7f2"/>
+      </pattern>
+    </defs>
+
+    <!-- oberer Baum: hängt vom Drehpunkt an der Oberkante nach unten bis kurz vor die Mitte -->
+    <g id="armTop" class="arm">
+      <rect x="627" y="0" width="26" height="446" rx="13" fill="url(#stripes)" stroke="#2a2a2a" stroke-width="2"/>
+      <circle cx="640" cy="432" r="5" fill="#ff2a2a"/>
+    </g>
+    <!-- unterer Baum: steht vom Drehpunkt an der Unterkante nach oben bis kurz vor die Mitte -->
+    <g id="armBottom" class="arm">
+      <rect x="627" y="454" width="26" height="446" rx="13" fill="url(#stripes)" stroke="#2a2a2a" stroke-width="2"/>
+      <circle cx="640" cy="468" r="5" fill="#ff2a2a"/>
+    </g>
+    <!-- Drehpunkte -->
+    <circle cx="640" cy="4" r="11" fill="#555" stroke="#2a2a2a" stroke-width="3"/>
+    <circle cx="640" cy="896" r="11" fill="#555" stroke="#2a2a2a" stroke-width="3"/>
+  </svg>
+
+  <div id="text"></div>
+</div>
+
+<script>
+(function () {
+  var P = new URLSearchParams(location.search);
+  var SECONDS = Math.max(3, parseInt(P.get('t') || '30', 10) || 30);
+  var BACK = P.get('back') || '';
+  var OUT = P.get('out') || '';
+  function hex(v) { return v && /^[0-9a-fA-F]{3,8}$/.test(v.replace('#', '')) ? '#' + v.replace('#', '') : null; }
+  if (hex(P.get('color'))) document.documentElement.style.setProperty('--ink', hex(P.get('color')));
+  if (hex(P.get('accent'))) document.documentElement.style.setProperty('--accent', hex(P.get('accent')));
+
+  var stage = document.getElementById('stage');
+  var text = document.getElementById('text');
+
+  /* proportional einpassen, rechts ausgerichtet, volle Höhe */
+  function fit() {
+    var s = Math.min(window.innerWidth / 700, window.innerHeight / 900);
+    var x = window.innerWidth - 700 * s, y = (window.innerHeight - 900 * s) / 2;
+    stage.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + s + ')';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+  // Animationen erst nach dem ersten Zeichnen erlauben (offen ohne Bewegung starten)
+  requestAnimationFrame(function () { requestAnimationFrame(function () { document.body.classList.remove('instant'); }); });
+
+  function go(url) {
+    if (!url) return;
+    try { window.top.location.href = url; } catch (e) { location.href = url; }
+  }
+
+  var start = Date.now(), closed = false, last = -1;
+  if (OUT) document.body.classList.add('clickable');
+
+  function render(left) {
+    text.innerHTML = '<div class="s">The gate closes in</div>' +
+      '<div class="n">' + left + '<small>' + (left === 1 ? 'second.' : 'seconds.') + '</small></div>' +
+      '<div class="s">Please leave.</div>';
+    text.classList.toggle('urgent', left <= 10);
+  }
+
+  function close() {
+    closed = true;
+    document.body.classList.remove('clickable');
+    document.body.classList.add('closed');
+    text.classList.remove('urgent');
+    text.innerHTML = '<div class="closed">Gate closed.</div>';
+    setTimeout(function () { go(BACK); }, 2400);
+  }
+
+  function tick() {
+    if (closed) return;
+    var left = SECONDS - Math.floor((Date.now() - start) / 1000);
+    if (left <= 0) { close(); return; }
+    if (left !== last) { last = left; render(left); }
+  }
+  render(SECONDS);
+  setInterval(tick, 200);
+
+  function tryOut() { if (OUT && !closed) go(OUT); }
+  document.getElementById('armTop').addEventListener('click', tryOut);
+  document.getElementById('armBottom').addEventListener('click', tryOut);
+})();
+</script>
+</body>
+</html>
