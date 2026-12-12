@@ -11,18 +11,21 @@
   TICKET
 
   Level 1:        .../archfiktion/ticket/?level=1&next=RC-ADRESSE-VON-LEVEL-2
-  andere Level:   .../archfiktion/ticket/?mode=corner&level=3
+  Level 2-4:      .../archfiktion/ticket/?mode=corner&level=3
+  Level 5:        .../archfiktion/ticket/?mode=corner&level=5&stop=1
 
   Parameter:
     mode    = dispenser | corner     (Standard: dispenser = Parkdauer + Knopf + Ticket)
     level   = aktuelles Level         (Standard: 1)
     total   = höchste Levelnummer     (Standard: 5)
     next    = Adresse der nächsten RC-Seite (für "TICKET NEHMEN")
+    stop=1  = Parkdauer beim ersten Ankommen einfrieren (für Level 5)
     color   = Schriftfarbe ohne #     (Standard: 111111)
     accent  = Farbe für das aktuelle Level ohne # (Standard: d71920)
     reset=1 = alles zurücksetzen (zum Testen)
 
-  Hintergrund ist immer transparent. Ohne Ticket zeigt die Ecke nichts an.
+  Jeder Besuch von Level 1 löscht das alte Ticket. Ohne Ticket zeigt die Ecke nichts an.
+  Hintergrund ist immer transparent.
 -->
 <style>
   :root { --ink: #111; --accent: #d71920; --paper: #f4f1ea; }
@@ -100,11 +103,12 @@
   if (isNaN(LEVEL)) LEVEL = 1;
   var TOTAL = parseInt(P.get('total') || '5', 10) || 5;
   var NEXT = P.get('next') || '';
+  var STOP = P.get('stop') === '1';
   function hex(v) { return v && /^[0-9a-fA-F]{3,8}$/.test(v.replace('#', '')) ? '#' + v.replace('#', '') : null; }
   if (hex(P.get('color'))) document.documentElement.style.setProperty('--ink', hex(P.get('color')));
   if (hex(P.get('accent'))) document.documentElement.style.setProperty('--accent', hex(P.get('accent')));
 
-  /* Speicher */
+  /* Speicher (alle Assets teilen sich die tg_-Schlüssel) */
   var mem = {};
   function get(k) {
     try { var v = localStorage.getItem('tg_' + k); return v === null ? null : JSON.parse(v); }
@@ -136,12 +140,13 @@
   }
 
   /* Parkdauer + Level-Punkte (gleich auf allen Levels) */
-  function parkHTML(t) {
+  function parkHTML(ms, allDone) {
     var v = get('visited') || [], dots = '';
     for (var i = 0; i <= TOTAL; i++) {
-      dots += '<span class="dot' + (i === LEVEL ? ' here' : (v.indexOf(i) >= 0 ? ' v' : '')) + '"></span>';
+      var cls = i === LEVEL ? ' here' : ((allDone || v.indexOf(i) >= 0) ? ' v' : '');
+      dots += '<span class="dot' + cls + '"></span>';
     }
-    return '<div class="l1">PARKDAUER ' + dur(Date.now() - t.entry) + '</div><div class="dots">LVL ' + dots + '</div>';
+    return '<div class="l1">PARKDAUER ' + dur(ms) + '</div><div class="dots">LVL ' + dots + '</div>';
   }
 
   function goNext() {
@@ -168,11 +173,12 @@
       if (animate) { tk.classList.remove('pop'); void tk.offsetWidth; tk.classList.add('pop'); }
       top.classList.add('on');
     }
-    function tick() { var t = get('ticket'); if (t) top.innerHTML = parkHTML(t); }
+    function tick() { var t = get('ticket'); if (t) top.innerHTML = parkHTML(Date.now() - t.entry); }
 
-    // Jeder Besuch von Level 1 ist eine neue Einfahrt: altes Ticket und Fortschritt löschen
+    // Jeder Besuch von Level 1 ist eine neue Einfahrt: altes Ticket, Fortschritt und Ausfahrt löschen
     set('ticket', null);
     set('visited', []);
+    set('exit', null);
     setInterval(tick, 1000);
 
     document.getElementById('press').addEventListener('click', function () {
@@ -188,7 +194,7 @@
     });
   }
 
-  /* andere Level */
+  /* Level 2-5 */
   function corner() {
     var el = document.getElementById('corner');
     el.classList.remove('hidden');
@@ -196,10 +202,17 @@
       var t = get('ticket');
       if (!t) { el.innerHTML = ''; return; }
       visit(LEVEL);
-      el.innerHTML = parkHTML(t);
+      if (STOP) {
+        // Parkdauer beim ersten Ankommen einfrieren (gilt für dieses Ticket)
+        var ex = get('exit');
+        if (!ex || ex.no !== t.no) { ex = { no: t.no, at: Date.now() }; set('exit', ex); }
+        el.innerHTML = parkHTML(ex.at - t.entry, true);
+        return;
+      }
+      el.innerHTML = parkHTML(Date.now() - t.entry, false);
     }
     render();
-    setInterval(render, 1000);
+    if (!STOP) setInterval(render, 1000);
   }
 
   if (MODE === 'corner') corner(); else dispenser();
